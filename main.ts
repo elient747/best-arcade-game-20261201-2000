@@ -2,6 +2,9 @@
 // the game in this folder — game/ (plain static files) and screenshots/
 // (real renders of the game) — and hands them to the make.fun grader.
 //
+// It also refuses early when the README lacks the bounty link, or when
+// index.html never wires in the game code.
+//
 // What it does, in order: it empties the output folder's *contents*
 // (never the folder itself — the grader runs as a non-root user with
 // /output already made, and deleting it then remaking it fails), copies
@@ -92,6 +95,25 @@ const indexPath = join(out, 'game', 'index.html');
 if (!existsSync(indexPath) || statSync(indexPath).size < INDEX_MIN_BYTES) {
   const indexBytes = existsSync(indexPath) ? statSync(indexPath).size : 0;
   console.error(`main.ts: game/index.html is missing or only ${indexBytes} bytes — the playable entry point must be at least ${INDEX_MIN_BYTES} bytes.`);
+  process.exitCode = 1;
+}
+if (process.exitCode === 1) process.exit(1);
+
+// A page that never loads the game is not a playable entry point: the
+// shell must wire in the game code, so require the script tag for it.
+const GAME_ENTRY = 'src/main.js';
+if (!readFileSync(indexPath, 'utf8').includes(GAME_ENTRY)) {
+  console.error(`main.ts: game/index.html never loads ${GAME_ENTRY} — the playable entry point is not wired to the game.`);
+  process.exitCode = 1;
+}
+if (process.exitCode === 1) process.exit(1);
+
+// The submit also refuses a repo whose README lacks the bounty link:
+// check it here so a bad README fails loudly instead of at submission.
+const BOUNTY_URL = 'https://make.fun/bounty/best-arcade-game-20261201-2000';
+const readmePath = join(here, 'README.md');
+if (!existsSync(readmePath) || !readFileSync(readmePath, 'utf8').includes(BOUNTY_URL)) {
+  console.error(`main.ts: README.md is missing or does not link the bounty (${BOUNTY_URL}).`);
   process.exitCode = 1;
 }
 if (process.exitCode === 1) process.exit(1);
